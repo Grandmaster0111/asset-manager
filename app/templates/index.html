@@ -1,0 +1,293 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<!-- Search Bar -->
+<div class="row mb-4 justify-content-between align-items-center">
+    <div class="col-md-6">
+        <h4 class="fw-bold mb-0 text-primary"><i class="fas fa-boxes me-2"></i>Asset Directory</h4>
+    </div>
+    <div class="col-md-4">
+        <div class="input-group shadow-sm">
+            <span class="input-group-text bg-white border-end-0 text-primary"><i class="fas fa-search"></i></span>
+            <input type="text" id="assetSearch" class="form-control border-start-0 ps-0" placeholder="Search assets, owners, witnesses...">
+        </div>
+    </div>
+</div>
+
+<form id="filterForm" method="GET" action="/" class="mb-4 bg-white p-3 rounded-3 shadow-sm">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-auto fw-bold text-secondary ps-3"><i class="fas fa-filter me-1"></i>Filters:</div>
+        <div class="col-md-2">
+            <select name="filter" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="total" {% if current_filter == 'total' %}selected{% endif %}>Show All Assets</option>
+                <option value="available" {% if current_filter == 'available' %}selected{% endif %}>Available Assets</option>
+                <option value="borrowed" {% if current_filter == 'borrowed' %}selected{% endif %}>Borrowed Assets</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="category" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="all">All Categories</option>
+                {% for c in categories %}
+                <option value="{{ c.id }}" {% if current_category == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-auto fw-bold text-secondary ps-3 ms-md-2"><i class="fas fa-layer-group me-1"></i>Group By:</div>
+        <div class="col-md-2">
+            <select name="group" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="none" {% if current_group == 'none' %}selected{% endif %}>None (Flat List)</option>
+                <option value="category" {% if current_group == 'category' %}selected{% endif %}>Asset Category</option>
+                <option value="owner" {% if current_group == 'owner' %}selected{% endif %}>Department Owner</option>
+                <option value="status" {% if current_group == 'status' %}selected{% endif %}>Checkout Status</option>
+            </select>
+        </div>
+    </div>
+</form>
+
+<div id="live-inventory-wrapper" 
+     data-hx-get="/api/live_inventory" 
+     data-hx-trigger="every 4s" 
+     data-hx-include="#filterForm" 
+     data-hx-swap="innerHTML">
+    {% include "partials/asset_tables.html" %}
+</div>
+
+<!-- Transfer Modal -->
+<div class="modal fade" id="transferModal" tabindex="-1" aria-labelledby="transferModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-primary text-white border-0">
+        <h5 class="modal-title fw-bold" id="transferModalLabel"><i class="fas fa-exchange-alt me-2"></i>Transfer Asset</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="transferForm" method="POST" action="" hx-boost="false">
+          <div class="modal-body p-4">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              
+              <div class="alert alert-light border shadow-sm mb-4">
+                  <span class="text-muted small fw-bold text-uppercase tracking-wider">Target Asset</span><br>
+                  <strong class="fs-5 text-primary" id="modalAssetName">Loading...</strong>
+              </div>
+
+              <div class="mb-3">
+                  <label class="form-label fw-bold text-secondary">Transfer Facilitator (Witness Name)</label>
+                  <select class="form-select form-select-lg border-2" name="witness_name" required>
+                      <option value="" disabled selected>-- Select a Witness --</option>
+                      {% for u in all_users %}
+                          {% if not u.is_admin %}
+                          <option value="{{ u.username }}">{{ u.username }}</option>
+                          {% endif %}
+                      {% endfor %}
+                  </select>
+              </div>
+              <div class="mb-3">
+                  <label class="form-label fw-bold text-secondary">Days to Borrow</label>
+                  <div class="input-group input-group-lg">
+                      <input type="number" class="form-control border-2 border-end-0" name="days" value="7" min="1" required>
+                      <span class="input-group-text bg-white border-2 border-start-0 text-muted">Days</span>
+                  </div>
+              </div>
+          </div>
+          <div class="modal-footer border-0 p-4 pt-1">
+            <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary fw-bold px-5 shadow">Confirm Transfer</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light border-0 pb-0">
+        <h5 class="modal-title fw-bold text-dark"><i class="fas fa-info-circle text-primary me-2"></i>Asset Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+          <h4 class="fw-bold mb-1 text-primary" id="detName"></h4>
+          <span class="badge bg-light text-dark border mb-4" id="detCat"></span>
+          
+          <div class="row text-start g-3">
+              <div class="col-6">
+                  <div class="form-label text-muted small fw-bold mb-0">System ID</div>
+                  <div class="font-monospace fw-bold" id="detId"></div>
+              </div>
+              <div class="col-6">
+                  <div class="form-label text-muted small fw-bold mb-0">Department</div>
+                  <div id="detOwner"></div>
+              </div>
+              <div class="col-6 mt-3">
+                  <div class="form-label text-muted small fw-bold mb-0">Current User</div>
+                  <div id="detCurOwner" class="fw-bold text-secondary"></div>
+              </div>
+              <div class="col-6 mt-3">
+                  <div class="form-label text-muted small fw-bold mb-0">Time Left</div>
+                  <div id="detDays" class="fw-bold"></div>
+              </div>
+              <div class="col-12 mt-4 pt-3 border-top">
+                  <div class="form-label text-muted small fw-bold mb-1">Live Status</div>
+                  <h5 id="detStatus" class="fw-bold"></h5>
+              </div>
+          </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Asset Modal -->
+<div class="modal fade" id="addAssetModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-primary text-white border-0">
+        <h5 class="modal-title fw-bold"><i class="fas fa-plus-circle me-2"></i>Add New Asset</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="/add" enctype="multipart/form-data" hx-boost="false">
+          <div class="modal-body p-4">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              
+              <div class="mb-3">
+                  <label class="form-label fw-bold text-secondary">Asset System ID</label>
+                  <input type="text" name="unique_id" class="form-control font-monospace border-2" placeholder="e.g. AST-1234">
+              </div>
+              <div class="mb-3">
+                  <label class="form-label fw-bold text-secondary">Asset Name</label>
+                  <input type="text" name="name" class="form-control border-2" placeholder="e.g. MacBook Pro">
+              </div>
+              <div class="mb-3">
+                  <label class="form-label fw-bold text-secondary">Owner / Dept</label>
+                  <input type="text" name="owner" class="form-control border-2" placeholder="e.g. IT Department">
+              </div>
+              <div class="mb-3">
+                  <label class="form-label fw-bold text-secondary">Category</label>
+                  <select name="category_option" class="form-select border-2" onchange="this.nextElementSibling.style.display = (this.value === 'NEW') ? 'block' : 'none';">
+                      <option value="" disabled selected>-- Select --</option>
+                      {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                      <option value="NEW" class="fw-bold text-primary">+ Create New</option>
+                  </select>
+                  <div class="mt-2" style="display:none;">
+                      <input type="text" name="new_category_name" class="form-control border-primary" placeholder="Enter New Category Name">
+                  </div>
+              </div>
+              
+              {% if is_admin %}
+              <hr class="my-4">
+              <div class="mb-2">
+                  <label class="form-label fw-bold text-success"><i class="fas fa-file-csv me-2"></i>Bulk Import (CSV)</label>
+                  <input type="file" name="csv_file" class="form-control border-success border-2" accept=".csv">
+                  <small class="text-muted">Columns needed: Asset ID, Name, Owner, Category</small>
+              </div>
+              {% endif %}
+          </div>
+          <div class="modal-footer border-0 p-4 pt-1 d-flex justify-content-between">
+            <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary fw-bold px-5 shadow">Save Asset</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<style>
+.cursor-pointer { cursor: pointer; }
+.cursor-pointer:hover { background-color: #f1f3f5 !important; }
+</style>
+
+<script>
+// Prevent Bootstrap Backdrop Z-Index glitches by explicitly moving modals to root body
+document.body.appendChild(document.getElementById('transferModal'));
+document.body.appendChild(document.getElementById('detailsModal'));
+
+// Automated Sync Hot-Swap Redraw Listener
+document.body.addEventListener('htmx:afterSwap', function(evt) {
+    if (evt.detail.target.id === 'live-inventory-wrapper') {
+        let searchInput = document.getElementById('assetSearch');
+        if (searchInput && searchInput.value) {
+            searchInput.dispatchEvent(new Event('keyup'));
+        }
+    }
+});
+
+// Search Functionality
+document.getElementById('assetSearch').addEventListener('keyup', function() {
+    let filter = this.value.toLowerCase();
+    let tables = document.querySelectorAll('.sortable-table');
+    tables.forEach(table => {
+        let rows = table.querySelectorAll('tbody tr');
+        rows.forEach(row => {
+            let text = row.textContent.toLowerCase();
+            row.style.display = text.includes(filter) ? '' : 'none';
+        });
+    });
+});
+
+// Modal Logic Population
+var addAssetModal = document.getElementById('addAssetModal');
+if(addAssetModal) document.body.appendChild(addAssetModal);
+
+var transferModal = document.getElementById('transferModal');
+transferModal.addEventListener('show.bs.modal', function (event) {
+    var button = event.relatedTarget;
+    var assetId = button.getAttribute('data-asset-id');
+    var assetName = button.getAttribute('data-asset-name');
+    transferModal.querySelector('#modalAssetName').textContent = assetName;
+    transferModal.querySelector('#transferForm').action = '/transfer/' + assetId;
+});
+
+var detailsModal = document.getElementById('detailsModal');
+detailsModal.addEventListener('show.bs.modal', function (event) {
+    var b = event.relatedTarget;
+    detailsModal.querySelector('#detName').textContent = b.getAttribute('data-asset-name');
+    detailsModal.querySelector('#detId').textContent = b.getAttribute('data-asset-id');
+    detailsModal.querySelector('#detCat').textContent = b.getAttribute('data-asset-cat');
+    detailsModal.querySelector('#detOwner').textContent = b.getAttribute('data-asset-owner');
+    
+    detailsModal.querySelector('#detCurOwner').textContent = b.getAttribute('data-asset-cur-owner');
+    var days = b.getAttribute('data-asset-days');
+    var daysEl = detailsModal.querySelector('#detDays');
+    if (days !== '-') {
+        var dInt = parseInt(days);
+        if (dInt < 0) {
+            daysEl.innerHTML = '<span class="text-danger">Overdue (' + Math.abs(dInt) + ' days late)</span>';
+        } else {
+            daysEl.innerHTML = '<span class="text-success">' + dInt + ' Days</span>';
+        }
+    } else {
+        daysEl.textContent = '-';
+    }
+    
+    var s = b.getAttribute('data-asset-status');
+    var statusEl = detailsModal.querySelector('#detStatus');
+    statusEl.textContent = s;
+    statusEl.className = 'fw-bold text-' + (s === 'Available' ? 'success' : 'danger');
+});
+
+// Sorting Logic Engine
+function sortTable(th, colIndex) {
+    var table = th.closest('table');
+    var tbody = table.querySelector('tbody');
+    var rows = Array.from(tbody.querySelectorAll('tr'));
+    
+    var dir = th.getAttribute('data-dir') === 'asc' ? 'desc' : 'asc';
+    table.querySelectorAll('th').forEach(h => h.setAttribute('data-dir', ''));
+    th.setAttribute('data-dir', dir);
+    
+    // Reset specific arrows visually
+    table.querySelectorAll('.sort-icon').forEach(icon => icon.innerHTML = '&#8651;');
+    th.querySelector('.sort-icon').innerHTML = dir === 'asc' ? '&#8593;' : '&#8595;';
+
+    rows.sort(function(a, b) {
+        var aCol = a.querySelectorAll('td')[colIndex].textContent.trim();
+        var bCol = b.querySelectorAll('td')[colIndex].textContent.trim();
+        
+        var cmp = aCol.localeCompare(bCol, undefined, {numeric: true});
+        return dir === 'asc' ? cmp : -cmp;
+    });
+
+    rows.forEach(r => tbody.appendChild(r));
+}
+</script>
+
+{% endblock %}

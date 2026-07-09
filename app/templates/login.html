@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <div class="card p-4 shadow-sm border-0 text-center">
+            <h3 class="fw-bold mb-4"><i class="fas fa-lock me-2 text-primary"></i>Secure Protocol Access</h3>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <div class="mb-3 text-start"><label class="form-label fw-bold text-secondary">Username</label><input type="text" name="username" class="form-control" autofocus required></div>
+                <div class="mb-3 text-start"><label class="form-label fw-bold text-secondary">Password</label><input type="password" name="password" class="form-control" required></div>
+                <button type="submit" class="btn btn-primary w-100 fw-bold mt-2">Sign In</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <div class="card p-4 shadow border-0">
+            <h4 class="fw-bold mb-4 text-center">Edit Asset</h4>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <div class="mb-3"><label class="form-label fw-bold">Asset ID</label><input type="text" name="unique_id" value="{{ asset.unique_id }}" class="form-control font-monospace" placeholder="e.g. AST-1234"></div>
+                <div class="mb-3"><label class="form-label fw-bold">Name</label><input type="text" name="name" value="{{ asset.name }}" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label fw-bold">Owner / Dept</label><input type="text" name="owner" value="{{ asset.owner }}" class="form-control" required></div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Category</label>
+                    <select name="category_option" id="cat_select" class="form-select" onchange="checkCategory(this)" required>
+                        {% for c in categories %}
+                            <option value="{{ c.id }}" {% if asset.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                        <option value="NEW" class="fw-bold text-primary">+ Create New</option>
+                    </select>
+                </div>
+                <div class="mb-4" id="new_cat_div" style="display:none;"><label class="form-label fw-bold text-primary">New Category Name</label><input type="text" name="new_category_name" id="new_cat_input" class="form-control border-primary"></div>
+                
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <a href="{{ url_for('main.index') }}" class="btn btn-light fw-bold shadow-sm">Cancel</a>
+                    <button type="submit" class="btn btn-primary fw-bold shadow px-5">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+function checkCategory(select) { document.getElementById('new_cat_div').style.display = (select.value === 'NEW') ? 'block' : 'none'; }
+</script>
+{% endblock %}

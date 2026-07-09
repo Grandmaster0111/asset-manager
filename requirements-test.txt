@@ -1,0 +1,13 @@
+# Test Dependencies for Asset Manager
+#
+# Install with:
+#   pip install -r requirements-test.txt
+#
+# Then run all tests with:
+#   pytest
+#
+# Or run a specific file:
+#   pytest tests/test_auth.py -v
+
+pytest>=7.0
+pytest-flask>=1.3

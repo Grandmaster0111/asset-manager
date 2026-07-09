@@ -1,0 +1,84 @@
+{% set table_list = grouped_assets if grouped_assets else [('Assets Tracking', assets)] %}
+{% for group_name, asset_list in table_list %}
+<div class="card shadow-sm mb-4 border-0">
+    {% if grouped_assets %}
+    <div class="card-header bg-white border-bottom border-light">
+        <h5 class="mb-0 text-primary py-1"><i class="fas fa-folder-open me-2 text-warning"></i>{{ group_name }} <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill fs-6 ms-2">{{ asset_list|length }}</span></h5>
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 sortable-table" id="assetTable_{{ loop.index }}">
+            <thead class="bg-light user-select-none">
+                <tr>
+                    <th class="ps-4 cursor-pointer" onclick="sortTable(this, 0)">Asset Name <span class="sort-icon text-muted fast-sort ms-1">&#8651;</span></th>
+                    <th class="cursor-pointer" onclick="sortTable(this, 1)">Owner (Dept) <span class="sort-icon text-muted fast-sort ms-1">&#8651;</span></th>
+                    <th class="cursor-pointer" onclick="sortTable(this, 2)">Current Owner <span class="sort-icon text-muted fast-sort ms-1">&#8651;</span></th>
+                    <th class="cursor-pointer" onclick="sortTable(this, 3)">Transfer (Witness) <span class="sort-icon text-muted fast-sort ms-1">&#8651;</span></th>
+                    <th class="cursor-pointer" onclick="sortTable(this, 4)">Transfer Time <span class="sort-icon text-muted fast-sort ms-1">&#8651;</span></th>
+                    <th class="cursor-pointer" onclick="sortTable(this, 5)">Overdue <span class="sort-icon text-muted fast-sort ms-1">&#8651;</span></th>
+                    <th class="text-end pe-4">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in asset_list %}
+                {% set t = a.transactions | selectattr('return_date', 'none') | list | first %}
+                <tr>
+                    <td class="ps-4 text-nowrap">
+                        <a href="#" class="text-primary text-decoration-none fw-bold" data-bs-toggle="modal" data-bs-target="#detailsModal" 
+                            data-asset-id="{{ a.unique_id }}" 
+                            data-asset-name="{{ a.name }}"
+                            data-asset-cat="{{ a.category.name if a.category else 'General' }}"
+                            data-asset-owner="{{ a.owner }}"
+                            data-asset-status="{{ a.status }}"
+                            data-asset-cur-owner="{{ t.borrower_name if t else 'Standby' }}"
+                            data-asset-days="{{ (t.due_date.date() - datetime.now().date()).days if t else '-' }}">
+                            {{ a.name }}
+                        </a>
+                        {% if is_admin %}<br><small class="text-muted font-monospace"><i class="fas fa-lock fs-9 ms-1"></i> {{ a.unique_id }}</small>{% endif %}
+                    </td>
+                    <td>{{ a.owner }}</td>
+                    
+                    {% if t %}
+                        <td><span class="badge bg-primary bg-opacity-10 text-primary border border-primary">{{ t.borrower_name }}</span></td>
+                        <td><small class="text-muted">{{ t.witness_name }}</small></td>
+                        <td class="text-nowrap">{{ t.borrow_date.strftime('%I:%M %p, %b %d') }}</td>
+                        <td>
+                            {% if t.due_date < datetime.now() %}
+                                <span class="badge bg-danger rounded-pill">Yes</span>
+                            {% else %}
+                                <span class="badge bg-success rounded-pill">No</span>
+                            {% endif %}
+                        </td>
+                    {% else %}
+                        <td><span class="badge bg-light text-dark border">Available (Storage)</span></td>
+                        <td class="text-muted">-</td>
+                        <td class="text-muted">-</td>
+                        <td class="text-muted">-</td>
+                    {% endif %}
+                    
+                    <td class="text-end pe-4 text-nowrap">
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm fw-bold" data-bs-toggle="modal" data-bs-target="#transferModal" 
+                            data-asset-id="{{ a.id }}" 
+                            data-asset-name="{{ a.name }}">
+                            Transfer <i class="fas fa-exchange-alt ms-1"></i>
+                        </button>
+                        
+                        {% if is_admin %}
+                        <a href="/edit/{{ a.id }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2 ms-2" title="Edit Asset" data-hx-boost="false"><i class="fas fa-edit"></i></a>
+                        <form action="/delete/{{ a.id }}" method="POST" style="display:inline;" onsubmit="return confirm('WARNING: This will permanently delete this asset. Are you sure?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 ms-1" title="Delete Asset"><i class="fas fa-trash"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-5">No assets found in the system.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endfor %}

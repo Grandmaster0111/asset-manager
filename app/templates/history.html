@@ -1,0 +1,103 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold text-secondary">Transaction Logs</h2>
+    <a href="/export/history" class="btn btn-dark btn-sm px-3" hx-boost="false"><i class="fas fa-file-csv me-2"></i>Export Logs CSV</a>
+</div>
+
+<form method="GET" action="/history" class="mb-4 bg-white p-3 rounded-3 shadow-sm">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-auto fw-bold text-secondary ps-3"><i class="fas fa-filter me-1"></i>Filters:</div>
+        <div class="col-md-2">
+            <select name="category" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="all">All Categories</option>
+                {% for c in categories %}
+                <option value="{{ c.id }}" {% if current_category == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-auto fw-bold text-secondary ps-3 ms-md-2"><i class="fas fa-sort me-1"></i>Sort:</div>
+        <div class="col-md-2">
+            <select name="sort" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="asset" {% if current_sort == 'asset' %}selected{% endif %}>Asset Name</option>
+                <option value="category" {% if current_sort == 'category' %}selected{% endif %}>Category</option>
+                <option value="borrower" {% if current_sort == 'borrower' %}selected{% endif %}>Borrower</option>
+                <option value="borrow_date" {% if current_sort == 'borrow_date' %}selected{% endif %}>Time Out</option>
+                <option value="return_date" {% if current_sort == 'return_date' %}selected{% endif %}>Time Returned</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="order" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="desc" {% if current_order == 'desc' %}selected{% endif %}>Descending</option>
+                <option value="asc" {% if current_order == 'asc' %}selected{% endif %}>Ascending</option>
+            </select>
+        </div>
+        <div class="col-md-auto fw-bold text-secondary ps-3 ms-md-2"><i class="fas fa-layer-group me-1"></i>Group By:</div>
+        <div class="col-md-2">
+            <select name="group" class="form-select form-select-sm border-0 bg-light" onchange="this.form.submit()">
+                <option value="none" {% if current_group == 'none' %}selected{% endif %}>None</option>
+                <option value="asset" {% if current_group == 'asset' %}selected{% endif %}>Asset Name</option>
+                <option value="category" {% if current_group == 'category' %}selected{% endif %}>Category</option>
+                <option value="borrower" {% if current_group == 'borrower' %}selected{% endif %}>Borrower</option>
+            </select>
+        </div>
+    </div>
+</form>
+
+{% set table_list = grouped_transactions if grouped_transactions else [('All Transactions', transactions)] %}
+{% for group_name, t_list in table_list %}
+<div class="card shadow-sm mb-4 border-0">
+    {% if grouped_transactions %}
+    <div class="card-header bg-white border-bottom border-light">
+        <h5 class="mb-0 text-primary py-1"><i class="fas fa-folder-open me-2 text-warning"></i>{{ group_name }} <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill fs-6 ms-2">{{ t_list|length }}</span></h5>
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light small">
+                <tr>
+                    <th class="ps-4">
+                        <a href="/history?category={{ current_category }}&group={{ current_group }}&sort=asset&order={% if current_sort=='asset' and current_order=='desc' %}asc{% else %}desc{% endif %}" class="text-dark text-decoration-none">Asset Name
+                        {% if current_sort == 'asset' %}<i class="fas fa-arrow-{% if current_order == 'asc' %}up{% else %}down{% endif %} ms-1 small"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th>Category</th>
+                    <th>
+                        <a href="/history?category={{ current_category }}&group={{ current_group }}&sort=borrower&order={% if current_sort=='borrower' and current_order=='desc' %}asc{% else %}desc{% endif %}" class="text-dark text-decoration-none">Borrower
+                        {% if current_sort == 'borrower' %}<i class="fas fa-arrow-{% if current_order == 'asc' %}up{% else %}down{% endif %} ms-1 small"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th>Witness</th>
+                    <th>
+                        <a href="/history?category={{ current_category }}&group={{ current_group }}&sort=borrow_date&order={% if current_sort=='borrow_date' and current_order=='desc' %}asc{% else %}desc{% endif %}" class="text-dark text-decoration-none">Time Out
+                        {% if current_sort == 'borrow_date' %}<i class="fas fa-arrow-{% if current_order == 'asc' %}up{% else %}down{% endif %} ms-1 small"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a href="/history?category={{ current_category }}&group={{ current_group }}&sort=return_date&order={% if current_sort=='return_date' and current_order=='desc' %}asc{% else %}desc{% endif %}" class="text-dark text-decoration-none">Time Returned
+                        {% if current_sort == 'return_date' %}<i class="fas fa-arrow-{% if current_order == 'asc' %}up{% else %}down{% endif %} ms-1 small"></i>{% endif %}
+                        </a>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in t_list %}
+                <tr>
+                    <td class="ps-4"><strong>{{ t.asset.name }}</strong></td>
+                    <td><span class="badge bg-light text-dark border">{{ t.asset.category.name if t.asset.category else 'General' }}</span></td>
+                    <td>{{ t.borrower_name }}</td>
+                    <td><small class="text-muted">{{ t.witness_name }}</small></td>
+                    <td>{{ t.borrow_date.strftime('%b %d, %Y - %I:%M %p') }}</td>
+                    <td>{{ t.return_date.strftime('%b %d, %Y - %I:%M %p') if t.return_date else '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">No logs found matching the criteria.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
